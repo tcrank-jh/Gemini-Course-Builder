@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>E-Learning Course Builder</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- JSZip is no longer used but the script tag is kept for simplicity, can be removed -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .file-item {
+            transition: all 0.2s ease-in-out;
+        }
+        .dragging {
+            opacity: 0.5;
+            background-color: #cce5ff;
+            border: 2px dashed #007bff;
+        }
+        .drag-over {
+            transform: scale(1.02);
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+        }
+        .upload-area-drag-over {
+            border-color: #3b82f6; /* blue-500 */
+            background-color: #f1f5f9; /* slate-100 */
+        }
+        /* Custom style for number input arrows */
+        input[type=number]::-webkit-inner-spin-button, 
+        input[type=number]::-webkit-outer-spin-button { 
+            -webkit-appearance: none; 
+            margin: 0; 
+        }
+        input[type=number] {
+            -moz-appearance: textfield;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 flex items-start justify-center min-h-screen py-12 px-4 sm:px-6 lg:px-8">
+    <div class="bg-white w-full max-w-5xl mx-auto p-8 rounded-2xl shadow-lg border border-slate-200 flex flex-col md:flex-row gap-8">
+        
+        <main class="flex-grow">
+            <!-- Header -->
+            <div class="text-center mb-8">
+                <h1 class="text-3xl font-bold text-slate-900">E-Learning Course Builder</h1>
+                <p class="text-slate-500 mt-2">Upload, arrange, and package your HTML modules into a single course.</p>
+            </div>
+
+            <!-- Step 1: File Upload -->
+            <div class="mb-6">
+                <label for="file-upload" class="w-full h-32 border-2 border-dashed border-slate-300 rounded-lg flex flex-col items-center justify-center cursor-pointer hover:border-blue-500 hover:bg-slate-100 transition-colors">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10 text-slate-400 mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+                    </svg>
+                    <span class="text-slate-600 font-medium">Click to upload or drag & drop HTML files</span>
+                    <span class="text-slate-400 text-sm mt-1">Select all your course modules at once</span>
+                </label>
+                <input id="file-upload" type="file" multiple accept=".html,.htm" class="hidden">
+            </div>
+
+            <!-- Step 2: Arrange Files -->
+            <div id="file-list-container" class="mb-6 hidden">
+                <h2 class="text-xl font-semibold mb-3 text-slate-700">Arrange Modules</h2>
+                <p class="text-sm text-slate-500 mb-4">Drag and drop to set the order and select options for each module.</p>
+                <div id="file-list" class="space-y-3">
+                    <!-- File items will be injected here -->
+                </div>
+            </div>
+
+            <!-- Generate Course Section -->
+            <div id="generate-section" class="mt-8 text-center hidden">
+                <button id="generate-btn" class="w-full bg-blue-600 text-white font-bold py-3 px-6 rounded-lg hover:bg-blue-700 transition-all duration-200 shadow-md focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:bg-slate-300 disabled:cursor-not-allowed">
+                    <span id="btn-text">Generate index.html File</span>
+                    <span id="btn-loader" class="hidden">
+                        <svg class="animate-spin -ml-1 mr-3 h-5 w-5 text-white inline-block" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                        </svg>
+                        Processing...
+                    </span>
+                </button>
+            </div>
+
+            <!-- Message Area -->
+            <div id="message-box" class="mt-4 text-center text-sm"></div>
+        </main>
+        
+        <aside id="sidebar" class="w-full md:w-72 flex-shrink-0 hidden">
+            <div class="sticky top-8 p-4 border rounded-lg bg-slate-50">
+                <h2 class="text-xl font-semibold text-slate-700 border-b pb-2 mb-4">Course Options</h2>
+
+                <!-- Course Options Container -->
+                <div id="course-options-container" class="hidden">
+                    <div class="relative flex items-start">
+                        <div class="flex h-6 items-center">
+                            <input id="global-nav-menu" name="global-nav-menu" type="checkbox" checked class="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-600">
+                        </div>
+                        <div class="ml-3 text-sm leading-6">
+                            <label for="global-nav-menu" class="font-medium text-gray-900">Global Course Navigation Menu</label>
+                            <p class="text-gray-500">Includes a sidebar for navigating between all modules.</p>
+                        </div>
+                    </div>
+                    <div class="relative flex items-start mt-4">
+                        <div class="flex h-6 items-center">
+                            <input id="global-next-btn" name="global-next-btn" type="checkbox" class="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-600">
+                        </div>
+                        <div class="ml-3 text-sm leading-6">
+                            <label for="global-next-btn" class="font-medium text-gray-900">Include "Next" button on all modules</label>
+                            <p class="text-gray-500">Overrides individual settings. The last module is excluded.</p>
+                        </div>
+                    </div>
+                    <div class="relative flex items-start mt-4">
+                        <div class="flex h-6 items-center">
+                            <input id="global-back-btn" name="global-back-btn" type="checkbox" class="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-600">
+                        </div>
+                        <div class="ml-3 text-sm leading-6">
+                            <label for="global-back-btn" class="font-medium text-gray-900">Include "Back" button on all modules</label>
+                            <p class="text-gray-500">Overrides individual settings. The first module is excluded.</p>
+                        </div>
+                    </div>
+                     <div class="relative flex items-start mt-4">
+                        <div class="flex h-6 items-center">
+                            <input id="include-completion-screen" name="include-completion-screen" type="checkbox" class="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-600">
+                        </div>
+                        <div class="ml-3 text-sm leading-6">
+                            <label for="include-completion-screen" class="font-medium text-gray-900">Include Course Completion Screen</label>
+                            <p class="text-gray-500">Adds a final completion page after the last module.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+    </div>
+    
+    <script>
+        // DOM Elements
+        const fileUpload = document.getElementById('file-upload');
+        const uploadLabel = fileUpload.parentElement;
+        const fileListContainer = document.getElementById('file-list-container');
+        const fileList = document.getElementById('file-list');
+        const courseOptions = document.getElementById('course-options-container'); // Updated ID
+        const sidebar = document.getElementById('sidebar');
+        const globalNextBtn = document.getElementById('global-next-btn');
+        const globalBackBtn = document.getElementById('global-back-btn');
+        const includeCompletionScreenCheck = document.getElementById('include-completion-screen');
+        const generateSection = document.getElementById('generate-section');
+        const generateBtn = document.getElementById('generate-btn');
+        const btnText = document.getElementById('btn-text');
+        const btnLoader = document.getElementById('btn-loader');
+        const messageBox = document.getElementById('message-box');
+        
+        // App State
+        let courseFiles = [];
+        let draggedElement = null;
+
+        // --- 1. File Upload Handling ---
+        fileUpload.addEventListener('change', (event) => handleFileSelect(event.target.files));
+        
+        uploadLabel.addEventListener('dragover', (e) => { e.preventDefault(); e.stopPropagation(); uploadLabel.classList.add('upload-area-drag-over'); });
+        uploadLabel.addEventListener('dragleave', (e) => { e.preventDefault(); e.stopPropagation(); uploadLabel.classList.remove('upload-area-drag-over'); });
+        uploadLabel.addEventListener('drop', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            uploadLabel.classList.remove('upload-area-drag-over');
+            handleFileSelect(e.dataTransfer.files);
+        });
+
+        function handleFileSelect(files) {
+            const fileArray = Array.from(files);
+            if (fileArray.length === 0) return;
+
+            const htmlFiles = fileArray.filter(file => file.type === 'text/html' || file.name.endsWith('.html') || file.name.endsWith('.htm'));
+
+            const readPromises = htmlFiles.map(file => {
+                return new Promise((resolve, reject) => {
+                    const reader = new FileReader();
+                    reader.onload = (e) => resolve({ 
+                        name: file.name, 
+                        content: e.target.result, 
+                        buttons: { back: false, next: false }, // "complete" removed
+                        gateContent: false,
+                        autoAdvance: false,
+                        autoAdvanceTime: 5
+                    });
+                    reader.onerror = (e) => reject(e);
+                    reader.readAsText(file);
+                });
+            });
+
+            Promise.all(readPromises).then(newFiles => {
+                newFiles.forEach(newFile => {
+                    if (!courseFiles.some(existingFile => existingFile.name === newFile.name)) {
+                        courseFiles.push(newFile);
+                    }
+                });
+                renderFileList();
+                if(courseFiles.length > 0) {
+                    fileListContainer.classList.remove('hidden');
+                    generateSection.classList.remove('hidden');
+                    courseOptions.classList.remove('hidden');
+                    sidebar.classList.remove('hidden');
+                }
+                messageBox.textContent = '';
+            }).catch(error => {
+                console.error("Error reading files:", error);
+                showMessage('Error reading one or more files.', 'error');
+            });
+            
+            fileUpload.value = '';
+        }
+
+        // --- 2. Render and Reorder List ---
+        function renderFileList() {
+            fileList.innerHTML = ''; 
+            
+            const globalNext = globalNextBtn.checked;
+            const globalBack = globalBackBtn.checked;
+            const includeCompletion = includeCompletionScreenCheck.checked;
+
+            courseFiles.forEach((file, index) => {
+                const item = document.createElement('div');
+                item.className = 'file-item bg-slate-100 p-4 rounded-lg shadow-sm border border-slate-200';
+                item.setAttribute('draggable', 'true');
+                item.dataset.index = index;
+
+                const isLastModule = index === courseFiles.length - 1;
+                const hasBack = (globalBack && index > 0) || (!globalBack && file.buttons.back);
+                let hasNext = (globalNext && !isLastModule) || (!globalNext && file.buttons.next);
+                if (isLastModule && includeCompletion) {
+                    hasNext = true;
+                }
+                const isGated = file.gateContent && hasNext;
+                const willAutoAdvance = file.autoAdvance && hasNext;
+
+                let indicatorIcons = '';
+                if (willAutoAdvance) {
+                     indicatorIcons += `<svg title="Auto-advances after ${file.autoAdvanceTime}s" xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-purple-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>`;
+                }
+                if (isGated) {
+                    indicatorIcons += `<svg title="Gated Content" xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-red-500 ml-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" /></svg>`;
+                }
+                if (hasBack) {
+                    indicatorIcons += `<svg title="Back Button Added" xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-blue-500 ml-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M11 17l-5-5m0 0l5-5m-5 5h12" /></svg>`;
+                }
+                if (hasNext) {
+                    indicatorIcons += `<svg title="Next Button Added" xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-blue-500 ml-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" /></svg>`;
+                }
+
+                const backChecked = file.buttons.back ? 'checked' : '';
+                const nextChecked = file.buttons.next ? 'checked' : '';
+                const gateChecked = file.gateContent ? 'checked' : '';
+                const autoAdvanceChecked = file.autoAdvance ? 'checked' : '';
+
+                const backDisabled = globalBack ? 'disabled' : '';
+                const nextDisabled = (globalNext || (isLastModule && !includeCompletion)) ? 'disabled' : '';
+                const gateDisabled = !hasNext || file.autoAdvance ? 'disabled' : '';
+                const autoAdvanceDisabled = isLastModule || file.gateContent ? 'disabled' : '';
+
+                item.innerHTML = `
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center overflow-hidden flex-grow cursor-grab active:cursor-grabbing">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-slate-400 mr-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                              <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+                            </svg>
+                            <span class="font-medium text-slate-700 truncate mr-2">${file.name}</span>
+                            <span class="button-indicator flex items-center">${indicatorIcons}</span>
+                        </div>
+                        <button class="remove-btn text-slate-400 hover:text-red-500 transition-colors flex-shrink-0 ml-4" data-index="${index}" title="Remove file">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                            </svg>
+                        </button>
+                    </div>
+                    <div class="mt-4 pl-10 grid grid-cols-2 md:grid-cols-3 gap-x-4 gap-y-2 text-sm">
+                        <div class="flex items-center">
+                            <input type="checkbox" data-index="${index}" data-type="back" class="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-600" ${backChecked} ${backDisabled}>
+                            <label class="ml-2 text-gray-700">Back</label>
+                        </div>
+                         <div class="flex items-center">
+                            <input type="checkbox" data-index="${index}" data-type="next" class="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-600" ${nextChecked} ${nextDisabled}>
+                            <label class="ml-2 text-gray-700">Next</label>
+                        </div>
+                        <div class="flex items-center">
+                            <input type="checkbox" data-index="${index}" data-type="gate" class="h-4 w-4 rounded border-gray-300 text-red-600 focus:ring-red-600" ${gateChecked} ${gateDisabled}>
+                            <label class="ml-2 text-gray-700">Disable Next</label>
+                        </div>
+                    </div>
+                    <div class="mt-3 pl-10 pt-2 border-t border-slate-200">
+                         <div class="flex items-center text-sm">
+                            <input type="checkbox" data-index="${index}" data-type="autoadvance" class="h-4 w-4 rounded border-gray-300 text-purple-600 focus:ring-purple-600" ${autoAdvanceChecked} ${autoAdvanceDisabled}>
+                            <label class="ml-2 text-gray-700 mr-2">Auto-advance after</label>
+                            <input type="number" min="1" value="${file.autoAdvanceTime}" data-index="${index}" data-type="autoadvancetime" class="w-16 rounded border-gray-300 text-center text-sm p-1 disabled:bg-slate-200 disabled:cursor-not-allowed" ${!file.autoAdvance || autoAdvanceDisabled ? 'disabled' : ''}>
+                             <label class="ml-2 text-gray-700">seconds</label>
+                        </div>
+                    </div>
+                `;
+                fileList.appendChild(item);
+            });
+
+            addDragAndDropListeners();
+            addListActionListeners();
+        }
+        
+        function addListActionListeners() {
+            document.querySelectorAll('#file-list input').forEach(input => {
+                const eventType = input.type === 'number' ? 'input' : 'change';
+                input.addEventListener(eventType, (e) => {
+                    const index = parseInt(e.target.dataset.index, 10);
+                    const type = e.target.dataset.type;
+                    const file = courseFiles[index];
+
+                    switch (type) {
+                        case 'back': file.buttons.back = e.target.checked; break;
+                        case 'next':
+                            file.buttons.next = e.target.checked;
+                            if (!e.target.checked) {
+                                file.gateContent = false;
+                                file.autoAdvance = false;
+                            }
+                            break;
+                        case 'gate':
+                            file.gateContent = e.target.checked;
+                            if (e.target.checked) file.autoAdvance = false;
+                            break;
+                        case 'autoadvance':
+                            file.autoAdvance = e.target.checked;
+                            if (e.target.checked) {
+                                file.buttons.next = true;
+                                file.gateContent = false;
+                            }
+                            break;
+                        case 'autoadvancetime': file.autoAdvanceTime = parseInt(e.target.value, 10) || 1; break;
+                    }
+
+                    if (type !== 'autoadvancetime') {
+                        renderFileList();
+                    }
+                });
+            });
+
+            document.querySelectorAll('.remove-btn').forEach(button => {
+                button.addEventListener('click', (e) => {
+                    const indexToRemove = parseInt(e.currentTarget.dataset.index, 10);
+                    courseFiles.splice(indexToRemove, 1);
+                    renderFileList();
+                    if(courseFiles.length === 0) {
+                        fileListContainer.classList.add('hidden');
+                        generateSection.classList.add('hidden');
+                        courseOptions.classList.add('hidden');
+                        sidebar.classList.add('hidden');
+                    }
+                });
+            });
+        }
+        
+        function addDragAndDropListeners() {
+            document.querySelectorAll('.file-item').forEach(item => {
+                item.addEventListener('dragstart', handleDragStart);
+                item.addEventListener('dragenter', handleDragEnter);
+                item.addEventListener('dragleave', handleDragLeave);
+                item.addEventListener('dragover', handleDragOver);
+                item.addEventListener('drop', handleDrop);
+                item.addEventListener('dragend', handleDragEnd);
+            });
+        }
+        
+        function handleDragStart(e) {
+            draggedElement = e.currentTarget;
+            e.dataTransfer.effectAllowed = 'move';
+            setTimeout(() => draggedElement.classList.add('dragging'), 0);
+        }
+        function handleDragOver(e) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; }
+        function handleDragEnter(e) { e.preventDefault(); e.currentTarget.classList.add('drag-over'); }
+        function handleDragLeave(e) { e.currentTarget.classList.remove('drag-over'); }
+        function handleDrop(e) {
+            e.stopPropagation();
+            if (draggedElement !== e.currentTarget) {
+                const fromIndex = parseInt(draggedElement.dataset.index, 10);
+                const toIndex = parseInt(e.currentTarget.dataset.index, 10);
+                const item = courseFiles.splice(fromIndex, 1)[0];
+                courseFiles.splice(toIndex, 0, item);
+                renderFileList();
+            }
+            return false;
+        }
+        function handleDragEnd() {
+            draggedElement.classList.remove('dragging');
+            document.querySelectorAll('.drag-over').forEach(el => el.classList.remove('drag-over'));
+            draggedElement = null;
+        }
+        
+        // Re-render the list when global options change
+        globalNextBtn.addEventListener('change', renderFileList);
+        globalBackBtn.addEventListener('change', renderFileList);
+        includeCompletionScreenCheck.addEventListener('change', renderFileList);
+
+
+        // --- 4. Generate Course Package ---
+        generateBtn.addEventListener('click', generateCourse);
+
+        async function generateCourse() {
+            if (courseFiles.length === 0) {
+                showMessage('Please upload at least one HTML file.', 'error');
+                return;
+            }
+            setLoading(true);
+            try {
+                const withMenu = document.getElementById('global-nav-menu').checked;
+                const globalNext = globalNextBtn.checked;
+                const globalBack = globalBackBtn.checked;
+                const includeCompletion = includeCompletionScreenCheck.checked;
+                
+                const finalCourseData = courseFiles.map((file, index) => {
+                    const isLastModule = index === courseFiles.length - 1;
+                    const hasGlobalOverride = globalNext || globalBack;
+                    const finalFile = {
+                        name: file.name,
+                        buttons: { ...file.buttons },
+                        gateContent: file.gateContent,
+                        autoAdvance: file.autoAdvance,
+                        autoAdvanceTime: file.autoAdvanceTime
+                    };
+
+                    let finalNext = (globalNext && !isLastModule) || (!hasGlobalOverride && file.buttons.next);
+                    if (isLastModule && includeCompletion) {
+                        finalNext = true;
+                    }
+                    finalFile.buttons.next = finalNext;
+
+                    finalFile.buttons.back = (globalBack && index > 0) || (!hasGlobalOverride && file.buttons.back);
+                    
+                    if (!finalFile.buttons.next) {
+                       finalFile.gateContent = false;
+                       finalFile.autoAdvance = false;
+                    }
+
+                    return finalFile;
+                });
+
+                const indexContent = createIndexHtml(withMenu, finalCourseData, includeCompletion);
+                const blob = new Blob([indexContent], { type: "text/html" });
+                const link = document.createElement("a");
+                link.href = URL.createObjectURL(blob);
+                link.download = "index.html";
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                
+                showMessage('index.html generated successfully!', 'success');
+            } catch (error) {
+                console.error("Error generating index file:", error);
+                showMessage('An error occurred while creating the index file.', 'error');
+            } finally {
+                setLoading(false);
+            }
+        }
+        
+        function createIndexHtml(withMenu, finalCourseData, includeCompletion) {
+            const firstModule = finalCourseData.length > 0 ? finalCourseData[0].name : '';
+            const moduleLinks = finalCourseData.map(file => `<li><a href="${file.name}" class="module-link">${file.name.replace(/\.html?$/i, '').replace(/[_-]/g, ' ')}</a></li>`).join('\n');
+            const courseDataForIndex = JSON.stringify(finalCourseData);
+
+            const completionScreenHtml = `
+                <div class="bg-gray-50 antialiased font-sans text-gray-800" style="font-family: 'Poppins', sans-serif;">
+                    <div class="container mx-auto max-w-4xl px-4 py-8 md:py-12">
+                        <header class="text-center mb-10">
+                            <div class="flex justify-center items-center mx-auto w-24 h-24 mb-6 bg-green-100 rounded-full">
+                                <svg class="w-12 h-12 text-green-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                </svg>
+                            </div>
+                            <h1 class="text-4xl md:text-5xl font-bold mb-3" style="color: #06185F;">Congratulations!</h1>
+                            <p class="text-lg md:text-xl text-gray-600">You have successfully completed the course.</p>
+                        </header>
+                        <main>
+                            <div id="complete-course-section" class="bg-white rounded-xl shadow-md p-6 md:p-8 transition-shadow duration-300 hover:shadow-lg text-center">
+                                <h2 class="text-2xl font-bold mb-4" style="color: #06185F;">Complete Course</h2>
+                                <p class="text-gray-600 mb-6 max-w-2xl mx-auto">By clicking the button below, you will finalize your enrollment and mark this course as complete.</p>
+                                <button id="complete-button" class="font-bold py-3 px-8 rounded-lg transition-colors duration-300 shadow-md hover:shadow-lg transform hover:-translate-y-0.5" style="background-color: #0033A1; color: #FEFDF8;">
+                                    Complete Course
+                                </button>
+                            </div>
+                        </main>
+                    </div>
+                </div>
+            `;
+
+            const scriptContent = `
+                document.addEventListener('DOMContentLoaded', () => {
+                    const iframe = document.getElementById('content-frame');
+                    const controlsContainer = document.getElementById('player-controls');
+                    const completionOverlay = document.getElementById('completion-overlay');
+                    const courseData = ${courseDataForIndex};
+                    const includeCompletion = ${includeCompletion};
+                    const links = document.querySelectorAll('.module-link');
+                    let currentIndex = 0;
+                    let autoAdvanceTimer = null;
+
+                    function handleCourseCompletion() {
+                        const completeButton = document.getElementById('complete-button');
+                        if (!completeButton || completeButton.dataset.listenerAttached) return;
+
+                        completeButton.addEventListener('click', function() {
+                            console.log('Course completion button clicked. Sending status to LMS...');
+                            this.textContent = 'Completed!';
+                            this.style.backgroundColor = '#22c55e'; // green-500
+                            this.disabled = true;
+                            const section = document.getElementById('complete-course-section');
+                            const confirmationMessage = document.createElement('p');
+                            confirmationMessage.textContent = 'Your completion has been recorded. Thank you!';
+                            confirmationMessage.className = 'mt-4 text-green-600 font-semibold';
+                            section.appendChild(confirmationMessage);
+                        });
+                        completeButton.dataset.listenerAttached = 'true';
+                    }
+
+                    function renderControls(index) {
+                        controlsContainer.innerHTML = '';
+                        if (index < 0 || index >= courseData.length) return;
+
+                        const module = courseData[index];
+                        
+                        if (module.buttons.back) {
+                            const button = document.createElement('button');
+                            button.innerHTML = '&larr; Back';
+                            button.className = 'back-btn';
+                            button.onclick = goToPreviousModule;
+                            controlsContainer.appendChild(button);
+                        }
+
+                        const spacer = document.createElement('div');
+                        spacer.style.flexGrow = '1';
+                        controlsContainer.appendChild(spacer);
+
+                        if (module.buttons.next) {
+                            const button = document.createElement('button');
+                            button.innerHTML = 'Next &rarr;';
+                            button.className = 'next-btn';
+                            button.id = 'player-next-btn';
+                            button.onclick = goToNextModule;
+                            if (module.gateContent) {
+                                button.disabled = true;
+                                button.title = 'Complete the module to continue.';
+                            }
+                            controlsContainer.appendChild(button);
+                        }
+                    }
+
+                    window.addEventListener('message', (event) => {
+                        if (event.data === 'moduleComplete') {
+                            const nextBtn = document.getElementById('player-next-btn');
+                            if (nextBtn) {
+                                nextBtn.disabled = false;
+                                nextBtn.title = '';
+                            }
+                        }
+                    });
+
+                    function updatePlayerState(newIndex) {
+                        if (autoAdvanceTimer) clearTimeout(autoAdvanceTimer);
+                        
+                        currentIndex = newIndex;
+                        if (links.length > 0) {
+                            links.forEach(l => l.classList.remove('active'));
+                            if (links[currentIndex]) { links[currentIndex].classList.add('active'); }
+                        }
+                        renderControls(currentIndex);
+
+                        const currentModule = courseData[currentIndex];
+                        if (currentModule.autoAdvance && (currentIndex < courseData.length - 1)) {
+                            const timeInMs = (currentModule.autoAdvanceTime || 0) * 1000;
+                            if (timeInMs > 0) {
+                                autoAdvanceTimer = setTimeout(goToNextModule, timeInMs);
+                            }
+                        }
+                    }
+
+                    window.goToModule = function(fileName) {
+                        const newIndex = courseData.findIndex(m => m.name === fileName);
+                        if (newIndex !== -1) {
+                            iframe.src = fileName;
+                            updatePlayerState(newIndex);
+                        }
+                    }
+                    
+                    window.goToNextModule = function() {
+                        const isCompleting = includeCompletion && (currentIndex === courseData.length - 1);
+
+                        if(isCompleting) {
+                             if (completionOverlay) {
+                                completionOverlay.style.display = 'flex';
+                                handleCourseCompletion();
+                             }
+                             if (controlsContainer) controlsContainer.style.display = 'none';
+                        } else {
+                            const nextIndex = currentIndex + 1;
+                            if (nextIndex < courseData.length) { goToModule(courseData[nextIndex].name); }
+                        }
+                    }
+
+                    window.goToPreviousModule = function() {
+                        const prevIndex = currentIndex - 1;
+                        if (prevIndex >= 0) { goToModule(courseData[prevIndex].name); }
+                    }
+
+                    if (links.length > 0) {
+                         links.forEach((link) => {
+                            link.addEventListener('click', function(e) {
+                                e.preventDefault();
+                                goToModule(this.getAttribute('href'));
+                            });
+                        });
+                    }
+                    
+                    if (courseData.length > 0) {
+                        const initialIndex = courseData.findIndex(m => m.name === iframe.getAttribute('src'));
+                        updatePlayerState(initialIndex !== -1 ? initialIndex : 0);
+                    }
+                });
+            `;
+
+            const navHtml = withMenu ? `
+                <nav>
+                    <h2>Course Modules</h2>
+                    <ul id="module-list">${moduleLinks}</ul>
+                </nav>` : '';
+            
+            return `
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>E-Learning Course</title>
+    <script src="https://cdn.tailwindcss.com"><\/script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; margin: 0; height: 100vh; background-color: #f8fafc; color: #334155; display: flex; flex-direction: column; }
+        .course-wrapper { display: flex; flex-grow: 1; overflow: hidden; }
+        nav { width: 280px; min-width: 220px; background: #fff; border-right: 1px solid #e2e8f0; padding: 24px; box-sizing: border-box; overflow-y: auto; display: flex; flex-direction: column; flex-shrink: 0; }
+        nav h2 { margin: 0 0 24px 0; font-size: 1.25rem; color: #1e293b; }
+        nav ul { list-style: none; padding: 0; margin: 0; }
+        nav li { margin-bottom: 8px; }
+        nav a { text-decoration: none; color: #475569; display: block; padding: 10px 16px; border-radius: 6px; transition: all 0.2s ease; font-weight: 500; text-transform: capitalize; }
+        nav a:hover { background: #f1f5f9; color: #0f172a; }
+        nav a.active { background: #0ea5e9; color: #fff; }
+        main { flex-grow: 1; display: flex; }
+        iframe { width: 100%; height: 100%; border: none; }
+        #player-controls { flex-shrink: 0; padding: 16px; background-color: #fff; border-top: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 -2px 10px rgba(0,0,0,0.05); min-height: 70px; box-sizing: border-box;}
+        #player-controls button { font-size: 1rem; font-weight: 600; cursor: pointer; border: none; border-radius: 8px; color: white; padding: 10px 20px; transition: background-color 0.2s ease; }
+        #player-controls button:disabled { background-color: #94a3b8; cursor: not-allowed; opacity: 0.8; }
+        #player-controls button.next-btn { background-color: #0ea5e9; }
+        #player-controls button.next-btn:hover:not(:disabled) { background-color: #0284c7; }
+        #player-controls button.back-btn { background-color: #64748b; }
+        #player-controls button.back-btn:hover { background-color: #475569; }
+    </style>
+</head>
+<body>
+    <div id="completion-overlay" style="position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background-color: rgba(0,0,0,0.6); display: none; align-items: center; justify-content: center; z-index: 1000; padding: 1rem;">
+        ${completionScreenHtml}
+    </div>
+    <div class="course-wrapper">
+        ${withMenu ? navHtml : ''}
+        <main>
+            <iframe id="content-frame" src="${firstModule}"></iframe>
+        </main>
+    </div>
+    <footer id="player-controls"></footer>
+    <script>${scriptContent}<\/script>
+</body>
+</html>`;
+        }
+
+        // --- UI Helpers ---
+        function setLoading(isLoading) {
+            generateBtn.disabled = isLoading;
+            if (isLoading) {
+                btnText.classList.add('hidden');
+                btnLoader.classList.remove('hidden');
+            } else {
+                btnText.classList.remove('hidden');
+                btnLoader.classList.add('hidden');
+            }
+        }
+        function showMessage(msg, type = 'info') {
+            messageBox.textContent = msg;
+            messageBox.className = 'mt-4 text-center text-sm'; // Reset classes
+            if (type === 'success') {
+                messageBox.classList.add('text-green-600');
+            } else if (type === 'error') {
+                messageBox.classList.add('text-red-600');
+            } else {
+                messageBox.classList.add('text-slate-500');
+            }
+        }
+    </script>
+</body>
+</html>
+

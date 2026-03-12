@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SCORM Packager</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 flex items-center justify-center min-h-screen p-4">
+
+    <div class="w-full max-w-2xl bg-white rounded-xl shadow-lg p-8 space-y-6">
+        <!-- Header -->
+        <div class="text-center">
+            <h1 class="text-3xl font-bold text-slate-900">SCORM Package Creator</h1>
+            <p class="text-slate-500 mt-2">Turn your web content into a SCORM 1.2 package.</p>
+        </div>
+
+        <!-- Step 1: Course Title -->
+        <div>
+            <h2 class="text-xl font-semibold text-slate-700 border-b pb-2 mb-4">Step 1: Enter Course Title</h2>
+            <div>
+                <label for="course-title" class="block text-sm font-medium text-slate-600 mb-1">Course Title</label>
+                <input type="text" id="course-title" class="w-full px-3 py-2 border border-slate-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500" placeholder="e.g., Annual Safety Training">
+            </div>
+        </div>
+
+        <!-- Step 2: Select Course Folder -->
+        <div>
+            <h2 class="text-xl font-semibold text-slate-700 border-b pb-2 mb-4">Step 2: Add Course Folder</h2>
+            <div class="space-y-4 text-center">
+                <button id="select-folder-btn" class="w-full bg-slate-100 text-slate-700 font-semibold py-3 px-4 rounded-md border border-slate-300 hover:bg-slate-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
+                    Select Course Folder
+                </button>
+                <p id="folder-feedback" class="text-sm text-green-600 font-medium h-5"></p>
+                <input type="file" id="course-folder-input" class="hidden" webkitdirectory directory>
+                <p class="text-xs text-slate-400">The folder must contain your index.html file.</p>
+            </div>
+        </div>
+
+        <!-- Step 3: Create Package -->
+        <div>
+            <h2 class="text-xl font-semibold text-slate-700 border-b pb-2 mb-4">Step 3: Generate Package</h2>
+            <button id="create-package-btn" class="w-full bg-blue-600 text-white font-bold py-3 px-4 rounded-lg hover:bg-blue-700 focus:outline-none focus:ring-4 focus:ring-blue-300 transition-all duration-200 ease-in-out transform hover:scale-105">
+                Create SCORM Package (.zip)
+            </button>
+        </div>
+        
+        <!-- Status Area -->
+        <div id="status-area" class="text-center text-sm font-medium p-4 rounded-md hidden"></div>
+
+    </div>
+
+    <script>
+        // --- SCORM Connector Script Content ---
+        // The content of scorm-connector.js is stored here as a string.
+        const scormConnectorScript = `
+(function() {
+    'use strict';
+    const COMPLETION_STATUS_ON_FINISH = "completed";
+    const SCORE_ON_FINISH = "100";
+    let scormAPI = null;
+    let isInitialized = false;
+
+    function findAPI(win) {
+        let findAPITries = 0;
+        while ((win.API == null) && (win.parent != null) && (win.parent != win)) {
+            findAPITries++;
+            if (findAPITries > 7) {
+                console.error("SCORM Error: Could not find the API object.");
+                return null;
+            }
+            win = win.parent;
+        }
+        return win.API;
+    }
+
+    function initialize() {
+        scormAPI = findAPI(window);
+        if (!scormAPI) {
+            console.error("SCORM Error: LMS communication failed. API not found.");
+            return;
+        }
+        const result = scormAPI.LMSInitialize("");
+        if (result === "true") {
+            isInitialized = true;
+            console.log("SCORM session initialized.");
+            const initialStatus = scormAPI.LMSGetValue("cmi.core.lesson_status");
+            if (initialStatus === "not attempted") {
+                scormAPI.LMSSetValue("cmi.core.lesson_status", "incomplete");
+                scormAPI.LMSCommit("");
+                console.log("Lesson status set to 'incomplete'.");
+            }
+        } else {
+            console.error("SCORM Error: LMSInitialize() failed.");
+        }
+    }
+
+    function terminate() {
+        if (isInitialized) {
+            scormAPI.LMSFinish("");
+            isInitialized = false;
+            console.log("SCORM session terminated.");
+        }
+    }
+
+    function completeCourse() {
+        if (isInitialized && scormAPI) {
+            console.log("Completing course...");
+            scormAPI.LMSSetValue("cmi.core.lesson_status", COMPLETION_STATUS_ON_FINISH);
+            scormAPI.LMSSetValue("cmi.core.score.raw", SCORE_ON_FINISH);
+            const commitResult = scormAPI.LMSCommit("");
+            if (commitResult !== "true") {
+                console.error("SCORM Error: LMSCommit() failed.");
+            }
+        }
+    }
+
+    window.addEventListener('load', () => {
+        initialize();
+        const completeButton = document.getElementById('complete-button');
+        if (completeButton) {
+            completeButton.addEventListener('click', completeCourse);
+        }
+    });
+    window.addEventListener('beforeunload', terminate);
+})();
+        `;
+
+        // --- DOM Element References ---
+        const courseTitleInput = document.getElementById('course-title');
+        const courseFolderInput = document.getElementById('course-folder-input');
+        const folderFeedback = document.getElementById('folder-feedback');
+        const createPackageBtn = document.getElementById('create-package-btn');
+        const statusArea = document.getElementById('status-area');
+        const selectFolderBtn = document.getElementById('select-folder-btn');
+
+        // --- State Variable ---
+        let selectedFiles = null; 
+
+        // --- Event Listeners ---
+        selectFolderBtn.addEventListener('click', () => {
+            courseFolderInput.click();
+        });
+
+        courseFolderInput.addEventListener('change', (e) => {
+            selectedFiles = e.target.files;
+            updateFolderFeedback();
+        });
+        
+        function updateFolderFeedback() {
+            if (selectedFiles && selectedFiles.length > 0) {
+                if (selectedFiles[0].webkitRelativePath) {
+                    const rootFolderName = selectedFiles[0].webkitRelativePath.split('/')[0];
+                    folderFeedback.textContent = `Folder "${rootFolderName}" selected. Contains ${selectedFiles.length} items.`;
+                } else {
+                    folderFeedback.textContent = `${selectedFiles.length} files selected.`;
+                }
+            } else {
+                folderFeedback.textContent = '';
+            }
+        }
+
+        // --- Core Logic ---
+        createPackageBtn.addEventListener('click', async () => {
+            const courseTitle = courseTitleInput.value.trim();
+            const allFiles = selectedFiles;
+
+            if (!courseTitle) {
+                showStatus('Please enter a course title.', 'error');
+                return;
+            }
+            if (!allFiles || allFiles.length === 0) {
+                showStatus('Please select a course folder.', 'error');
+                return;
+            }
+            
+            const filesArray = Array.from(allFiles);
+            const mainHtmlFile = filesArray.find(file => (file.webkitRelativePath || file.name).endsWith('index.html'));
+            
+            if (!mainHtmlFile) {
+                showStatus('Error: "index.html" was not found in your selection.', 'error');
+                return;
+            }
+
+            showStatus('Processing... please wait.', 'info');
+            createPackageBtn.disabled = true;
+            createPackageBtn.textContent = 'Packaging...';
+
+            try {
+                const zip = new JSZip();
+                const rootDirName = filesArray[0].webkitRelativePath ? filesArray[0].webkitRelativePath.split('/')[0] : '';
+
+                // 1. Add the built-in SCORM connector script to the zip.
+                zip.file('scorm-connector.js', scormConnectorScript);
+
+                // 2. Generate imsmanifest.xml
+                const manifestContent = generateManifest(courseTitle, 'index.html');
+                zip.file('imsmanifest.xml', manifestContent);
+
+                // 3. Add all user-provided files to the zip.
+                for (const file of filesArray) {
+                    let pathInZip = file.webkitRelativePath || file.name;
+                    if (rootDirName && pathInZip.startsWith(rootDirName + '/')) {
+                        pathInZip = pathInZip.substring(rootDirName.length + 1);
+                    }
+                    if (pathInZip) {
+                        if (pathInZip === 'index.html') {
+                            const mainHtmlContent = await readFileAsText(file);
+                            const injectedHtmlContent = injectScript(mainHtmlContent, 'scorm-connector.js');
+                            zip.file('index.html', injectedHtmlContent);
+                        } else {
+                            zip.file(pathInZip, file);
+                        }
+                    }
+                }
+
+                // 4. Generate and Download ZIP
+                const zipBlob = await zip.generateAsync({ type: 'blob' });
+                const safeFileName = courseTitle.replace(/[^a-z0-9]/gi, '_').toLowerCase();
+                saveAs(zipBlob, `${safeFileName}_scorm_package.zip`);
+
+                showStatus('SCORM package created successfully!', 'success');
+
+            } catch (error) {
+                console.error('Packaging failed:', error);
+                showStatus(`An error occurred: ${error.message}`, 'error');
+            } finally {
+                createPackageBtn.disabled = false;
+                createPackageBtn.textContent = 'Create SCORM Package (.zip)';
+            }
+        });
+
+        // --- Helper Functions ---
+        function generateManifest(title, launchFile) {
+            const manifestIdentifier = `com.scormpackager.${Date.now()}`;
+            return `<?xml version="1.0" encoding="UTF-8"?>
+<manifest identifier="${manifestIdentifier}" version="1.2"
+          xmlns="http://www.imsproject.org/xsd/imscp_rootv1p1p2"
+          xmlns:adlcp="http://www.adlnet.org/xsd/adlcp_rootv1p2"
+          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:schemaLocation="http://www.imsproject.org/xsd/imscp_rootv1p1p2 imscp_rootv1p1p2.xsd http://www.imsglobal.org/xsd/imsmd_rootv1p2p1 imsmd_rootv1p2p1.xsd http://www.adlnet.org/xsd/adlcp_rootv1p2 adlcp_rootv1p2.xsd">
+  <metadata>
+    <schema>ADL SCORM</schema>
+    <schemaversion>1.2</schemaversion>
+  </metadata>
+  <organizations default="org-1">
+    <organization identifier="org-1">
+      <title>${title}</title>
+      <item identifier="item-1" identifierref="res-1">
+        <title>Launch</title>
+      </item>
+    </organization>
+  </organizations>
+  <resources>
+    <resource identifier="res-1" type="webcontent" adlcp:scormtype="sco" href="${launchFile}">
+      <file href="${launchFile}"/>
+      <file href="scorm-connector.js"/>
+    </resource>
+  </resources>
+</manifest>`;
+        }
+        
+        function injectScript(htmlContent, scriptSrc) {
+            const scriptTag = `<script src="${scriptSrc}"><\/script>`;
+            if (htmlContent.includes(scriptSrc)) {
+                return htmlContent;
+            }
+            const bodyEndTagIndex = htmlContent.lastIndexOf('</body>');
+            if (bodyEndTagIndex !== -1) {
+                return `${htmlContent.substring(0, bodyEndTagIndex)}${scriptTag}\n${htmlContent.substring(bodyEndTagIndex)}`;
+            }
+            return htmlContent + scriptTag;
+        }
+
+        function readFileAsText(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result);
+                reader.onerror = () => reject(reader.error);
+                reader.readAsText(file);
+            });
+        }
+
+        function showStatus(message, type) {
+            statusArea.textContent = message;
+            statusArea.className = 'text-center text-sm font-medium p-4 rounded-md';
+            statusArea.classList.remove('hidden');
+            if (type === 'success') statusArea.classList.add('bg-green-100', 'text-green-800');
+            else if (type === 'error') statusArea.classList.add('bg-red-100', 'text-red-800');
+            else statusArea.classList.add('bg-blue-100', 'text-blue-800');
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Prompt Generator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      // This script explicitly sets the dark mode strategy for Tailwind CSS.
+      // It ensures that the 'dark' class on the <html> tag is respected.
+      // This script MUST come AFTER the main Tailwind script is loaded.
+      tailwind.config = {
+        darkMode: 'class',
+      }
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Poppins', sans-serif;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 dark:bg-gray-900 text-gray-900 dark:text-gray-100">
+
+    <div class="container mx-auto p-4 sm:p-6 lg:p-8 max-w-4xl">
+        <header class="text-center mb-8">
+            <h1 class="text-3xl sm:text-4xl font-bold text-gray-800 dark:text-white">ELearning Gemini Prompt Wizard</h1>
+            <p class="text-gray-600 dark:text-gray-400 mt-2">Select the components you need to build your perfect prompt.</p>
+        </header>
+
+        <main>
+            <!-- Prompt Display Section -->
+            <div class="bg-white dark:bg-gray-800 rounded-lg shadow-md p-6 mb-8">
+                <h2 class="text-2xl font-semibold mb-4 text-gray-800 dark:text-white">Generated Prompt</h2>
+                <div id="prompt-display" class="w-full h-64 p-4 bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md overflow-y-auto text-gray-700 dark:text-gray-300 whitespace-pre-wrap"></div>
+                <button id="copy-button" class="mt-4 w-full sm:w-auto inline-flex items-center justify-center px-6 py-3 border border-transparent text-base font-medium rounded-md shadow-sm text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 dark:focus:ring-offset-gray-800">
+                    <svg class="w-5 h-5 mr-2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 8.25V6a2.25 2.25 0 00-2.25-2.25H6A2.25 2.25 0 003.75 6v8.25A2.25 2.25 0 006 16.5h2.25m8.25-8.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-7.5A2.25 2.25 0 018.25 18v-1.5m8.25-8.25h-6.75" />
+                    </svg>
+                    Copy Prompt
+                </button>
+                <div id="copy-feedback" class="mt-2 text-sm text-green-600 dark:text-green-400 opacity-0 transition-opacity duration-300">Prompt copied to clipboard!</div>
+            </div>
+
+            <!-- Options Section -->
+            <div class="bg-white dark:bg-gray-800 rounded-lg shadow-md p-6">
+                <h2 class="text-2xl font-semibold mb-6 text-gray-800 dark:text-white">Prompt Components</h2>
+                <div id="options-container" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                    <!-- Checkbox options will be inserted here by JavaScript -->
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const promptDisplay = document.getElementById('prompt-display');
+            const copyButton = document.getElementById('copy-button');
+            const copyFeedback = document.getElementById('copy-feedback');
+            const optionsContainer = document.getElementById('options-container');
+
+            // --- PROMPT TEXT ---
+            const prompts = {
+                base: `You are an expert instructional designer and front-end developer. Please generate the full HTML, CSS, and JavaScript code for an interactive eLearning module based on the provided document.
+
+Final Output Requirement: The final output must be a single, clean HTML file ready for deployment. Do not include unnecessary code or citation markers in the response. All CSS and JavaScript must be properly embedded within the HTML file. At the very end of this eLearning module, include a section that is titled "Complete Course" with a button that says "Complete Course." It should be tagged in the code with "complete-button" as the id.
+
+Design and Styling:
+· The module should be structured like a website with distinct sections for each topic. Create a modern, professional, and responsive webpage using Tailwind CSS. Use current, best-practice Tailwind CSS utilities and avoid deprecated classes.
+· Incorporate all relevant content from the provided document into appropriate sections of the module. Use eLearning best practices create an engaging and effective module.
+· The design should feature a clean and minimalist aesthetic with card-based sections that have subtle shadows and rounded corners.
+· Apply simple hover effects to interactive elements like buttons.
+· Use Jack Henry brand colors for key elements. Use Poppins font (or a sans serif alternative).
+· The website should feel professional but also fun.`,
+                quiz: `\n\n[Include a Quiz]\n- Create a quiz with 5 scenario-based, multiple choice questions based on the document. Each question presents a scenario and then provides multiple choice options. Only one option per scenario should be designated as correct. Upon clicking on an option, the user should receive immediate, specific feedback. If the correct option is chosen, the option's background should turn green and positive specific feedback should be displayed. If an incorrect option is chosen, the clicked option's background should turn red. Additionally, the correct option for that scenario should also be highlighted with the green background and feedback for the incorrectly chosen option should explain why it was wrong. After an option is clicked for a given scenario, all options for that scenario should become disabled to prevent further changes.`,
+                pdf: `\n\n[Include a PDF Job Aid]\n- Include a sticky Resources sidebar on the right-hand side of the page that follows the user as they scroll down the page. It should have a download button for a PDF job aid for this course. Do not link to a static file. The button triggers JavaScript code that generates a PDF document in the browser using a library like jsPDF. Please design the job aid yourself based on the course content. The job aid should summarize the main course ideas and present it in a professional manner.`,
+                simulation: `\n\n[Include a Simulation]\n- Include a Simulation that helps the learner apply the skills from this course. The simulation should guide the learner through a scenario that presents a challenge related to the topic, provide choices for the user to make, and give immediate, personalized feedback based on their decisions. Include a scoring system to track the user's progress and a final debriefing section that explains the best practices and corrects common misconceptions. The simulation should have 3 distinct levels of increasing difficulty and offer hints when the user struggles.`,
+                progressBar: "\n\n[Include Scrolling Progress Bar]\n- Include a scrolling progress bar along the top of the course that fills as the user scrolls down the page (and empties as they scroll up). This scrollbar should follow the user down the page, so they always see their current progress.",
+                flashCard: "\n\n[Include Flash Card Interaction]\n- Include a flashcard interaction that pulls the key vocabulary from this course and places them on one side of a \"card.\" The user can select a card, and the card flips over to reveal the definition.",
+                dragAndDrop: "\n\n[Include Drag and Drop Activity]\n- Include a drag and drop activity. Select key concepts from this course and put them in cards that the user has to sort by clicking and dragging them to the right categories. Provide the user with immediate feedback when they correctly or incorrectly place a card.",
+                infographic: "\n\n[Include Infographic]\n- Include an infographic that illustrates this topic visually. Make it colorful and include animation if practical.",
+                resources: "\n\n[Include Additional Resources]\n- Find 5 resources online related to this topic and include links in an \"Additional Resources\" section."
+            };
+
+            const optionDetails = [
+                { id: 'quiz', label: 'Include a Quiz' },
+                { id: 'pdf', label: 'Include PDF Job Aid' },
+                { id: 'simulation', label: 'Include a Simulation' },
+                { id: 'progressBar', label: 'Include Scrolling Progress Bar' },
+                { id: 'flashCard', label: 'Include Flash Card Interaction' },
+                { id: 'dragAndDrop', label: 'Include Drag and Drop Activity' },
+                { id: 'infographic', label: 'Include Infographic' },
+                { id: 'resources', label: 'Include Additional Resources' }
+            ];
+
+            // --- STATE MANAGEMENT ---
+            let checkedOrder = []; // Array to store the IDs of checked items in order
+
+            // --- DYNAMICALLY CREATE CHECKBOXES ---
+            optionDetails.forEach(option => {
+                const optionDiv = document.createElement('div');
+                optionDiv.className = 'relative flex items-start';
+
+                const checkboxDiv = document.createElement('div');
+                checkboxDiv.className = 'flex items-center h-5';
+
+                const input = document.createElement('input');
+                input.id = option.id;
+                input.name = option.id;
+                input.type = 'checkbox';
+                input.className = 'focus:ring-indigo-500 h-4 w-4 text-indigo-600 border-gray-300 dark:border-gray-600 rounded bg-gray-50 dark:bg-gray-700';
+                
+                // Add event listener to handle selection order
+                input.addEventListener('change', (event) => {
+                    const checkbox = event.target;
+                    if (checkbox.checked) {
+                        // Add to our ordered list if not already there
+                        if (!checkedOrder.includes(checkbox.id)) {
+                            checkedOrder.push(checkbox.id);
+                        }
+                    } else {
+                        // Remove from our ordered list
+                        checkedOrder = checkedOrder.filter(id => id !== checkbox.id);
+                    }
+                    // Call the rebuild function and tell it to scroll
+                    updatePrompt(true); 
+                });
+
+                checkboxDiv.appendChild(input);
+
+                const labelDiv = document.createElement('div');
+                labelDiv.className = 'ml-3 text-sm';
+                
+                const label = document.createElement('label');
+                label.htmlFor = option.id;
+                label.className = 'font-medium text-gray-700 dark:text-gray-300 cursor-pointer';
+                label.textContent = option.label;
+
+                labelDiv.appendChild(label);
+                
+                optionDiv.appendChild(checkboxDiv);
+                optionDiv.appendChild(labelDiv);
+
+                optionsContainer.appendChild(optionDiv);
+            });
+
+            // --- CORE FUNCTIONS ---
+            function updatePrompt(shouldScroll = false) { // Default to not scrolling
+                let finalPrompt = prompts.base;
+                // Build the prompt based on the user's selection order
+                checkedOrder.forEach(id => {
+                    finalPrompt += prompts[id];
+                });
+                promptDisplay.textContent = finalPrompt;
+
+                // Only scroll if explicitly told to (i.e., when a checkbox is clicked)
+                if (shouldScroll) {
+                    promptDisplay.scrollTop = promptDisplay.scrollHeight;
+                }
+            }
+
+            function copyToClipboard() {
+                // Use the Clipboard API if available, otherwise fallback to execCommand
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(promptDisplay.textContent).then(() => {
+                        showFeedback();
+                    }).catch(err => {
+                        console.error('Failed to copy with Clipboard API:', err);
+                        fallbackCopyToClipboard(); // Try fallback on error
+                    });
+                } else {
+                    fallbackCopyToClipboard();
+                }
+            }
+            
+            function fallbackCopyToClipboard() {
+                const textArea = document.createElement('textarea');
+                textArea.value = promptDisplay.textContent;
+                textArea.style.position = 'fixed'; // Avoid scrolling to bottom
+                document.body.appendChild(textArea);
+                textArea.focus();
+                textArea.select();
+                try {
+                    const successful = document.execCommand('copy');
+                    if (successful) {
+                        showFeedback();
+                    } else {
+                        console.error('Fallback: Copying text command was unsuccessful');
+                    }
+                } catch (err) {
+                    console.error('Fallback: Oops, unable to copy', err);
+                }
+                document.body.removeChild(textArea);
+            }
+
+            function showFeedback() {
+                copyFeedback.classList.remove('opacity-0');
+                setTimeout(() => {
+                    copyFeedback.classList.add('opacity-0');
+                }, 2000);
+            }
+
+            // --- EVENT LISTENERS ---
+            copyButton.addEventListener('click', copyToClipboard);
+
+            // --- INITIALIZE ---
+            // Set the initial prompt on page load WITHOUT scrolling
+            updatePrompt(); 
+        });
+    </script>
+
+</body>
+</html>

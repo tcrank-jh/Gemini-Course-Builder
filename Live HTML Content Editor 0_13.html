@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Live HTML Editor</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Quill Text Editor Library -->
+    <link href="https://cdn.quilljs.com/1.3.6/quill.snow.css" rel="stylesheet">
+    <script src="https://cdn.quilljs.com/1.3.6/quill.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        #editor-iframe {
+            width: 100%;
+            border: none;
+            transition: height 0.3s ease-in-out;
+        }
+        #edit-toolbar {
+            display: none;
+            position: absolute;
+            z-index: 10000;
+            transition: all 0.1s ease-in-out;
+            pointer-events: none;
+        }
+        #edit-toolbar button {
+            pointer-events: all;
+        }
+        .editable-highlight {
+            outline: 2px dashed #3b82f6 !important;
+            outline-offset: 2px;
+            box-shadow: 0 0 10px rgba(59, 130, 246, 0.5) !important;
+            cursor: pointer !important;
+            transition: outline 0.2s ease;
+        }
+        .editable-highlight-permanent {
+             outline: 2px solid #3b82f6 !important;
+             outline-offset: 2px;
+        }
+        .ql-editor {
+            outline: 2px solid #3b82f6 !important;
+            border-radius: 4px;
+        }
+        #text-editor-container {
+            position: absolute;
+            z-index: 10001;
+            background-color: white;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+            display: none;
+        }
+        #image-settings-modal {
+            transition: opacity 0.3s ease;
+        }
+        /* Style for disabled buttons */
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800">
+
+    <!-- Main Container -->
+    <div id="app-container" class="min-h-screen flex flex-col">
+
+        <!-- Header -->
+        <header class="bg-white shadow-md p-4 flex justify-between items-center sticky top-0 z-50">
+            <div class="flex items-center gap-3">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-blue-600"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>
+                <h1 class="text-2xl font-bold text-slate-700">Live HTML Editor</h1>
+            </div>
+            <div id="editor-controls" class="hidden items-center gap-4">
+                 <div class="flex items-center gap-2 border-r pr-4 mr-2">
+                    <!-- *** MODIFIED: Replaced undo icon to match redo style *** -->
+                    <button id="undo-btn" class="p-2 rounded-md hover:bg-slate-200 disabled:hover:bg-transparent" title="Undo (Ctrl+Z)" disabled>
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>
+                    </button>
+                    <button id="redo-btn" class="p-2 rounded-md hover:bg-slate-200 disabled:hover:bg-transparent" title="Redo (Ctrl+Y)" disabled>
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>
+                    </button>
+                 </div>
+                 <button id="done-btn" class="bg-blue-600 text-white font-semibold px-6 py-2 rounded-md hover:bg-blue-700 transition-colors flex items-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+                    Download Website
+                </button>
+            </div>
+        </header>
+
+        <!-- Upload View -->
+        <div id="upload-view" class="flex-grow flex items-center justify-center p-4">
+            <div class="bg-white p-10 rounded-xl shadow-lg text-center max-w-lg w-full">
+                <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mx-auto text-blue-500 mb-4"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg>
+                <h2 class="text-2xl font-bold mb-2">Upload Your Website's HTML File</h2>
+                <p class="text-slate-500 mb-6">Select the your HTML file to add media and edit content.</p>
+                <button id="upload-btn" class="w-full bg-blue-600 text-white font-semibold py-3 rounded-md hover:bg-blue-700 transition-colors">Select HTML File</button>
+            </div>
+        </div>
+
+        <!-- Editor View -->
+        <main id="editor-view" class="hidden flex-grow flex flex-col bg-slate-200">
+             <div id="instruction-box" class="hidden bg-blue-100 border-l-4 border-blue-500 text-blue-700 p-4 m-4 rounded-md" role="alert">
+              <p class="font-bold">Important Next Steps</p>
+              <p>After downloading, create a folder named <code class="bg-blue-200 px-1 rounded">Media</code> in the same directory as your HTML file. Place all your uploaded images, videos, and audio files inside that folder for the website to work correctly.</p>
+            </div>
+            <div class="flex-grow p-4 pt-0">
+                <iframe id="editor-iframe" sandbox="allow-scripts allow-same-origin allow-forms"></iframe>
+            </div>
+        </main>
+    </div>
+
+    <!-- Floating Edit Toolbar -->
+    <div id="edit-toolbar" class="bg-slate-800 text-white rounded-lg shadow-2xl p-1 flex items-center gap-1">
+        <button id="edit-text-btn" class="p-2 rounded-md hover:bg-slate-700" title="Edit Text"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg></button>
+        <button id="add-image-btn" class="p-2 rounded-md hover:bg-slate-700" title="Add Image"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg></button>
+        <button id="add-audio-btn" class="p-2 rounded-md hover:bg-slate-700" title="Add Audio"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></button>
+        <button id="add-video-btn" class="p-2 rounded-md hover:bg-slate-700" title="Add Video"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 8-6 4 6 4V8Z"/><rect x="2" y="6" width="14" height="12" rx="2" ry="2"/></svg></button>
+        <button id="delete-btn" class="p-2 rounded-md hover:bg-red-500" title="Delete Element"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg></button>
+    </div>
+
+     <!-- Floating Text Editor -->
+    <div id="text-editor-container">
+        <div id="quill-toolbar">
+            <span class="ql-formats">
+                <select class="ql-header">
+                    <option value="1"></option>
+                    <option value="2"></option>
+                    <option value="3"></option>
+                    <option selected></option>
+                </select>
+            </span>
+            <span class="ql-formats"><button class="ql-bold"></button><button class="ql-italic"></button><button class="ql-underline"></button></span>
+            <span class="ql-formats"><button class="ql-link"></button></span>
+        </div>
+        <div id="quill-editor" style="min-height: 100px;"></div>
+        <div class="p-2 bg-slate-100 flex justify-end gap-2">
+            <button id="cancel-text-edit" class="px-3 py-1 bg-gray-200 text-gray-800 rounded-md hover:bg-gray-300 text-sm">Cancel</button>
+            <button id="save-text-edit" class="px-3 py-1 bg-blue-600 text-white rounded-md hover:bg-blue-700 text-sm">Save Changes</button>
+        </div>
+    </div>
+
+    <!-- Image Settings Modal -->
+    <div id="image-settings-modal" class="hidden fixed inset-0 bg-black bg-opacity-50 z-[10002] items-center justify-center p-4">
+        <div class="bg-white rounded-lg shadow-xl p-6 w-full max-w-md">
+            <h3 class="text-xl font-semibold mb-4">Image Settings</h3>
+            <div class="mb-4">
+                <label class="block text-sm font-medium text-gray-700 mb-2">Alignment</label>
+                <div id="alignment-controls" class="flex space-x-2">
+                    <button data-align="left" class="p-2 border rounded-md hover:bg-gray-100" title="Align Left"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="21" x2="3" y1="10" y2="10"/><line x1="21" x2="3" y1="6" y2="6"/><line x1="21" x2="10" y1="14" y2="14"/><line x1="21" x2="10" y1="18" y2="18"/></svg></button>
+                    <button data-align="center" class="p-2 border rounded-md hover:bg-gray-100" title="Align Center"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="21" x2="3" y1="10" y2="10"/><line x1="21" x2="3" y1="6" y2="6"/><line x1="17" x2="7" y1="14" y2="14"/><line x1="17" x2="7" y1="18" y2="18"/></svg></button>
+                    <button data-align="right" class="p-2 border rounded-md hover:bg-gray-100" title="Align Right"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="21" x2="3" y1="10" y2="10"/><line x1="21" x2="3" y1="6" y2="6"/><line x1="14" x2="3" y1="14" y2="14"/><line x1="14" x2="3" y1="18" y2="18"/></svg></button>
+                </div>
+            </div>
+            <div class="mb-6">
+                <label class="block text-sm font-medium text-gray-700 mb-2">Size</label>
+                <div id="size-controls" class="flex space-x-2">
+                    <button data-size="sm" class="px-3 py-1 border rounded-md text-sm hover:bg-gray-100">Small (25%)</button>
+                    <button data-size="md" class="px-3 py-1 border rounded-md text-sm hover:bg-gray-100">Medium (50%)</button>
+                    <button data-size="lg" class="px-3 py-1 border rounded-md text-sm hover:bg-gray-100">Large (75%)</button>
+                    <button data-size="full" class="px-3 py-1 border rounded-md text-sm hover:bg-gray-100">Full</button>
+                </div>
+            </div>
+            <div class="flex justify-end items-center space-x-3">
+                <button id="delete-img-btn" class="px-4 py-2 bg-red-600 text-white rounded-md hover:bg-red-700 mr-auto flex items-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                    Delete
+                </button>
+                <button id="cancel-img-settings" class="px-4 py-2 bg-gray-200 text-gray-800 rounded-md hover:bg-gray-300">Cancel</button>
+                <button id="apply-img-settings" class="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700">Apply</button>
+            </div>
+        </div>
+    </div>
+
+    <input type="file" id="html-upload-input" class="hidden" accept=".html,.htm">
+    <input type="file" id="image-upload-input" class="hidden" accept="image/*">
+    <input type="file" id="audio-upload-input" class="hidden" accept="audio/*">
+    <input type="file" id="video-upload-input" class="hidden" accept="video/*">
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // Main UI elements
+            const uploadView = document.getElementById('upload-view');
+            const editorView = document.getElementById('editor-view');
+            const editorControls = document.getElementById('editor-controls');
+            const uploadBtn = document.getElementById('upload-btn');
+            const doneBtn = document.getElementById('done-btn');
+            const instructionBox = document.getElementById('instruction-box');
+            
+            // Iframe and inputs
+            const iframe = document.getElementById('editor-iframe');
+            const htmlUploadInput = document.getElementById('html-upload-input');
+            const imageUploadInput = document.getElementById('image-upload-input');
+            const audioUploadInput = document.getElementById('audio-upload-input');
+            const videoUploadInput = document.getElementById('video-upload-input');
+
+            // Floating toolbars & Modals
+            const editToolbar = document.getElementById('edit-toolbar');
+            const textEditorContainer = document.getElementById('text-editor-container');
+            const imageSettingsModal = document.getElementById('image-settings-modal');
+
+            // Toolbar buttons
+            const editTextBtn = document.getElementById('edit-text-btn');
+            const addImageBtn = document.getElementById('add-image-btn');
+            const addAudioBtn = document.getElementById('add-audio-btn');
+            const addVideoBtn = document.getElementById('add-video-btn');
+            const deleteBtn = document.getElementById('delete-btn');
+            const saveTextEditBtn = document.getElementById('save-text-edit');
+            const cancelTextEditBtn = document.getElementById('cancel-text-edit');
+            
+            // Image settings buttons
+            const alignmentControls = document.getElementById('alignment-controls');
+            const sizeControls = document.getElementById('size-controls');
+            const cancelImgSettingsBtn = document.getElementById('cancel-img-settings');
+            const applyImgSettingsBtn = document.getElementById('apply-img-settings');
+            const deleteImgBtn = document.getElementById('delete-img-btn');
+
+            // Undo/Redo buttons
+            const undoBtn = document.getElementById('undo-btn');
+            const redoBtn = document.getElementById('redo-btn');
+
+            // State variables
+            let selectedElement = null;
+            let elementBeingEdited = null;
+            let originalFile = null;
+            let originalHtmlContent = ''; 
+            let quill;
+            let currentEditingImage = null;
+            let tempImageSettings = {};
+
+            // History state for Undo/Redo
+            const MAX_HISTORY_SIZE = 10;
+            let history = [];
+            let historyIndex = -1;
+            let isUndoingRedoing = false; 
+
+            // --- 0. History Management (Undo/Redo) ---
+            
+            function saveState() {
+                if (isUndoingRedoing) return;
+                const iBody = iframe.contentDocument.body;
+                if (!iBody) return;
+                const currentState = iBody.innerHTML;
+                if (historyIndex < history.length - 1) {
+                    history = history.slice(0, historyIndex + 1);
+                }
+                history.push(currentState);
+                if (history.length > MAX_HISTORY_SIZE) {
+                    history.shift();
+                }
+                historyIndex = history.length - 1;
+                updateUndoRedoButtons();
+            }
+
+            function restoreState(index) {
+                if (index < 0 || index >= history.length) return;
+                isUndoingRedoing = true;
+                iframe.contentDocument.body.innerHTML = history[index];
+                historyIndex = index;
+                updateUndoRedoButtons();
+                setTimeout(() => { isUndoingRedoing = false; }, 50);
+            }
+
+            function undo() {
+                if (historyIndex > 0) restoreState(historyIndex - 1);
+            }
+
+            function redo() {
+                if (historyIndex < history.length - 1) restoreState(historyIndex + 1);
+            }
+
+            function updateUndoRedoButtons() {
+                undoBtn.disabled = historyIndex <= 0;
+                redoBtn.disabled = historyIndex >= history.length - 1;
+            }
+
+            undoBtn.addEventListener('click', undo);
+            redoBtn.addEventListener('click', redo);
+            
+            document.addEventListener('keydown', (e) => {
+                if (editorView.classList.contains('hidden')) return;
+                if (e.ctrlKey && e.key === 'z') { e.preventDefault(); undo(); }
+                if (e.ctrlKey && e.key === 'y') { e.preventDefault(); redo(); }
+            });
+
+
+            // --- 1. File Upload and Iframe Initialization ---
+
+            uploadBtn.addEventListener('click', () => htmlUploadInput.click());
+            htmlUploadInput.addEventListener('change', handleFileUpload);
+
+            function handleFileUpload(event) {
+                const file = event.target.files[0];
+                if (!file || !file.type.startsWith('text/html')) {
+                    console.error('Please select a valid HTML file.');
+                    return;
+                }
+                originalFile = file;
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    originalHtmlContent = e.target.result; 
+                    const parser = new DOMParser();
+                    const doc = parser.parseFromString(e.target.result, 'text/html');
+                    const base = doc.createElement('base');
+                    base.href = URL.createObjectURL(file);
+                    doc.head.prepend(base);
+                    const editorStyle = doc.createElement('style');
+                    editorStyle.textContent = `
+                        .editable-highlight { outline: 2px dashed #3b82f6 !important; outline-offset: 2px; box-shadow: 0 0 10px rgba(59, 130, 246, 0.5) !important; cursor: pointer !important; }
+                        .editable-highlight-permanent { outline: 2px solid #3b82f6 !important; outline-offset: 2px; }
+                        html, body { min-height: 100vh; }
+                        .wysiwyg-img-align-left { float: left; margin-right: 1.5rem; margin-bottom: 1rem; }
+                        .wysiwyg-img-align-center { display: block; margin-left: auto; margin-right: auto; }
+                        .wysiwyg-img-align-right { float: right; margin-left: 1.5rem; margin-bottom: 1rem; }
+                        .wysiwyg-img-size-sm { max-width: 25%; height: auto; }
+                        .wysiwyg-img-size-md { max-width: 50%; height: auto; }
+                        .wysiwyg-img-size-lg { max-width: 75%; height: auto; }
+                        .wysiwyg-img-size-full { max-width: 100%; height: auto; }
+                        .wysiwyg-clearfix::after { content: ""; display: table; clear: both; }
+                        video, audio { max-width: 100%; display: block; margin: 1rem auto; }
+                    `;
+                    doc.head.appendChild(editorStyle);
+                    iframe.srcdoc = new XMLSerializer().serializeToString(doc);
+                    uploadView.classList.add('hidden');
+                    editorView.classList.remove('hidden');
+                    editorControls.classList.add('flex');
+                    editorControls.classList.remove('hidden');
+                };
+                reader.readAsText(file);
+            }
+
+            // --- 2. Editor Setup (after iframe loads) ---
+
+            iframe.addEventListener('load', () => {
+                const iDoc = iframe.contentDocument;
+                const iBody = iDoc.body;
+
+                setTimeout(() => {
+                    history = [iBody.innerHTML];
+                    historyIndex = 0;
+                    updateUndoRedoButtons();
+                }, 100);
+
+                const resizeObserver = new ResizeObserver(() => {
+                    iframe.style.height = `${iBody.scrollHeight + 20}px`;
+                });
+                resizeObserver.observe(iBody);
+
+                iDoc.body.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (textEditorContainer.style.display === 'block' || imageSettingsModal.classList.contains('flex')) return;
+                    if (e.target.tagName === 'IMG') {
+                        openImageSettings(e.target);
+                    } else {
+                        selectElement(e.target);
+                    }
+                }, true);
+
+                iDoc.body.addEventListener('mouseover', (e) => {
+                    if (textEditorContainer.style.display === 'block' || (selectedElement && selectedElement.contains(e.target))) return;
+                    const target = findEditableTarget(e.target);
+                    if (target) {
+                        iDoc.querySelectorAll('.editable-highlight').forEach(el => el.classList.remove('editable-highlight'));
+                        target.classList.add('editable-highlight');
+                    }
+                });
+
+                iDoc.body.addEventListener('mouseout', (e) => {
+                     const target = findEditableTarget(e.target);
+                     if(target) target.classList.remove('editable-highlight');
+                });
+            });
+
+            function findEditableTarget(element) {
+                if (element.closest('audio, video')) return null;
+                const target = element.closest('p, h1, h2, h3, h4, h5, h6, div, section, article, header, footer, main, li, a, button');
+                return (target && target.tagName.toLowerCase() !== 'body') ? target : null;
+            }
+
+            function selectElement(element) {
+                const iDoc = iframe.contentDocument;
+                iDoc.querySelectorAll('.editable-highlight-permanent').forEach(el => el.classList.remove('editable-highlight-permanent'));
+                selectedElement = findEditableTarget(element);
+                if (selectedElement) {
+                    selectedElement.classList.add('editable-highlight-permanent');
+                    positionToolbar(selectedElement);
+                } else {
+                    hideToolbar();
+                }
+            }
+
+            // --- 3. Toolbar Logic ---
+
+            function positionToolbar(element) {
+                const iframeRect = iframe.getBoundingClientRect();
+                const elemRect = element.getBoundingClientRect();
+                editToolbar.style.display = 'flex';
+                let top = iframeRect.top + window.scrollY + elemRect.top - editToolbar.offsetHeight - 10;
+                let left = iframeRect.left + window.scrollX + elemRect.left;
+                if (top < window.scrollY) top = iframeRect.top + window.scrollY + elemRect.bottom + 10;
+                if (left < 0) left = 10;
+                editToolbar.style.top = `${top}px`;
+                editToolbar.style.left = `${left}px`;
+            }
+
+            function hideToolbar() {
+                editToolbar.style.display = 'none';
+                if (selectedElement) {
+                    iframe.contentDocument.querySelectorAll('.editable-highlight-permanent').forEach(el => el.classList.remove('editable-highlight-permanent'));
+                    selectedElement = null;
+                }
+            }
+
+            // --- 4. Editing Actions ---
+
+            deleteBtn.addEventListener('click', () => {
+                if (selectedElement) {
+                    selectedElement.remove();
+                    hideToolbar();
+                    saveState();
+                }
+            });
+
+            addImageBtn.addEventListener('click', () => imageUploadInput.click());
+            addAudioBtn.addEventListener('click', () => audioUploadInput.click());
+            addVideoBtn.addEventListener('click', () => videoUploadInput.click());
+
+            imageUploadInput.addEventListener('change', (e) => handleMediaUpload(e, 'img'));
+            audioUploadInput.addEventListener('change', (e) => handleMediaUpload(e, 'audio'));
+            videoUploadInput.addEventListener('change', (e) => handleMediaUpload(e, 'video'));
+
+            function handleMediaUpload(event, type) {
+                const file = event.target.files[0];
+                if (file && selectedElement) {
+                    instructionBox.classList.remove('hidden');
+                    const reader = new FileReader();
+                    reader.onload = (e) => {
+                        const mediaElement = iframe.contentDocument.createElement(type);
+                        mediaElement.src = e.target.result;
+                        mediaElement.dataset.fileName = file.name;
+                        if (type !== 'img') mediaElement.controls = true;
+                        else mediaElement.classList.add('wysiwyg-img-size-full', 'wysiwyg-img-align-center');
+                        
+                        selectedElement.appendChild(mediaElement);
+                        if (type === 'img' && !selectedElement.classList.contains('wysiwyg-clearfix')) {
+                             selectedElement.classList.add('wysiwyg-clearfix');
+                        }
+                        saveState();
+                    };
+                    reader.readAsDataURL(file);
+                }
+                event.target.value = ''; // Reset input
+            }
+            
+            // --- 5. Text Editing with Quill ---
+            
+            editTextBtn.addEventListener('click', () => {
+                if(selectedElement) initQuill(selectedElement);
+            });
+
+            function initQuill(element) {
+                elementBeingEdited = element; 
+                editToolbar.style.display = 'none';
+                const iframeRect = iframe.getBoundingClientRect();
+                const elemRect = element.getBoundingClientRect();
+                textEditorContainer.style.display = 'block';
+                textEditorContainer.style.top = `${iframeRect.top + window.scrollY + elemRect.top}px`;
+                textEditorContainer.style.left = `${iframeRect.left + window.scrollX}px`;
+                textEditorContainer.style.width = `${elemRect.width}px`;
+                const editorDiv = document.getElementById('quill-editor');
+                editorDiv.innerHTML = element.innerHTML;
+                quill = new Quill(editorDiv, {
+                    modules: { toolbar: '#quill-toolbar' },
+                    theme: 'snow'
+                });
+            }
+
+            saveTextEditBtn.addEventListener('click', () => {
+                if (elementBeingEdited && quill) {
+                    const newContentHTML = quill.root.innerHTML;
+                    if (newContentHTML === '<p><br></p>' || newContentHTML.trim() === '') {
+                        elementBeingEdited.innerHTML = '&nbsp;';
+                    } else {
+                        const parent = elementBeingEdited.parentNode;
+                        const tempDiv = document.createElement('div');
+                        tempDiv.innerHTML = newContentHTML;
+                        const iDoc = iframe.contentDocument;
+                        tempDiv.childNodes.forEach(newNode => {
+                            if (newNode.nodeType === Node.ELEMENT_NODE) {
+                                const tag = newNode.tagName.toLowerCase();
+                                const originalTag = elementBeingEdited.tagName.toLowerCase();
+                                if (tag === 'p' && originalTag === 'p') newNode.className = elementBeingEdited.className;
+                                else if (tag.startsWith('h')) {
+                                    const similarHeading = iDoc.querySelector(tag);
+                                    if (similarHeading) newNode.className = similarHeading.className;
+                                }
+                            }
+                        });
+                        while (tempDiv.firstChild) parent.insertBefore(tempDiv.firstChild, elementBeingEdited);
+                        parent.removeChild(elementBeingEdited);
+                    }
+                    saveState();
+                }
+                destroyQuill();
+            });
+
+            cancelTextEditBtn.addEventListener('click', () => destroyQuill());
+
+            function destroyQuill() {
+                textEditorContainer.style.display = 'none';
+                quill = null; 
+                elementBeingEdited = null;
+            }
+
+            // --- 6. Image Settings Modal ---
+
+            function openImageSettings(img) {
+                currentEditingImage = img;
+                tempImageSettings.align = Array.from(img.classList).find(c => c.startsWith('wysiwyg-img-align-'))?.replace('wysiwyg-img-align-', '') || 'center';
+                tempImageSettings.size = Array.from(img.classList).find(c => c.startsWith('wysiwyg-img-size-'))?.replace('wysiwyg-img-size-', '') || 'full';
+                updateImageSettingsUI();
+                imageSettingsModal.classList.remove('hidden');
+                imageSettingsModal.classList.add('flex');
+            }
+
+            function closeImageSettings() {
+                imageSettingsModal.classList.add('hidden');
+                imageSettingsModal.classList.remove('flex');
+                currentEditingImage = null;
+            }
+            
+            function updateImageSettingsUI() {
+                alignmentControls.querySelectorAll('button').forEach(btn => btn.classList.toggle('bg-blue-200', btn.dataset.align === tempImageSettings.align));
+                sizeControls.querySelectorAll('button').forEach(btn => btn.classList.toggle('bg-blue-200', btn.dataset.size === tempImageSettings.size));
+            }
+
+            alignmentControls.addEventListener('click', (e) => {
+                const btn = e.target.closest('button[data-align]');
+                if (btn) { tempImageSettings.align = btn.dataset.align; updateImageSettingsUI(); }
+            });
+
+            sizeControls.addEventListener('click', (e) => {
+                const btn = e.target.closest('button[data-size]');
+                if (btn) { tempImageSettings.size = btn.dataset.size; updateImageSettingsUI(); }
+            });
+
+            cancelImgSettingsBtn.addEventListener('click', closeImageSettings);
+
+            applyImgSettingsBtn.addEventListener('click', () => {
+                if (currentEditingImage) {
+                    currentEditingImage.classList.remove('wysiwyg-img-align-left', 'wysiwyg-img-align-center', 'wysiwyg-img-align-right', 'wysiwyg-img-size-sm', 'wysiwyg-img-size-md', 'wysiwyg-img-size-lg', 'wysiwyg-img-size-full');
+                    currentEditingImage.classList.add(`wysiwyg-img-align-${tempImageSettings.align}`, `wysiwyg-img-size-${tempImageSettings.size}`);
+                    const parent = currentEditingImage.parentElement;
+                    if((tempImageSettings.align === 'left' || tempImageSettings.align === 'right') && !parent.classList.contains('wysiwyg-clearfix')) {
+                        parent.classList.add('wysiwyg-clearfix');
+                    }
+                    saveState();
+                }
+                closeImageSettings();
+            });
+
+            deleteImgBtn.addEventListener('click', () => {
+                if (currentEditingImage) {
+                    currentEditingImage.remove();
+                    closeImageSettings();
+                    saveState();
+                }
+            });
+
+
+            // --- 7. Download Final HTML ---
+            doneBtn.addEventListener('click', () => {
+                if (!originalHtmlContent) return console.error("Original HTML content not found.");
+                
+                const parser = new DOMParser();
+                const finalDoc = parser.parseFromString(originalHtmlContent, 'text/html');
+                const originalBodyScripts = Array.from(finalDoc.body.querySelectorAll('script'));
+                
+                const finalBodyContent = history[historyIndex] || iframe.contentDocument.body.innerHTML;
+                const tempDiv = document.createElement('div');
+                tempDiv.innerHTML = finalBodyContent;
+
+                tempDiv.querySelectorAll('.editable-highlight, .editable-highlight-permanent').forEach(el => el.classList.remove('editable-highlight', 'editable-highlight-permanent'));
+                
+                tempDiv.querySelectorAll('img[data-file-name], audio[data-file-name], video[data-file-name]').forEach(media => {
+                    media.src = `Media/${media.dataset.fileName}`;
+                    media.removeAttribute('data-file-name');
+                });
+
+                tempDiv.querySelectorAll('script').forEach(s => s.remove());
+                finalDoc.body.innerHTML = tempDiv.innerHTML;
+                originalBodyScripts.forEach(script => finalDoc.body.appendChild(script));
+
+                const finalStyles = `
+                    .wysiwyg-img-align-left { float: left; margin-right: 1.5rem; margin-bottom: 1rem; }
+                    .wysiwyg-img-align-center { display: block; margin-left: auto; margin-right: auto; }
+                    .wysiwyg-img-align-right { float: right; margin-left: 1.5rem; margin-bottom: 1rem; }
+                    .wysiwyg-img-size-sm { max-width: 25%; height: auto; }
+                    .wysiwyg-img-size-md { max-width: 50%; height: auto; }
+                    .wysiwyg-img-size-lg { max-width: 75%; height: auto; }
+                    .wysiwyg-img-size-full { max-width: 100%; height: auto; }
+                    .wysiwyg-clearfix::after { content: ""; display: table; clear: both; }
+                    video, audio { max-width: 100%; display: block; margin: 1rem auto; }
+                `;
+                const styleElement = finalDoc.createElement('style');
+                styleElement.textContent = finalStyles;
+                finalDoc.head.appendChild(styleElement);
+
+                const finalHtml = '<!DOCTYPE html>\n' + finalDoc.documentElement.outerHTML;
+                const blob = new Blob([finalHtml], { type: 'text/html' });
+                const link = document.createElement('a');
+                link.href = URL.createObjectURL(blob);
+                link.download = originalFile ? originalFile.name.replace('.html', '-edited.html') : 'index-edited.html';
+                link.click();
+                URL.revokeObjectURL(link.href);
+            });
+        });
+    </script>
+</body>
+</html>
