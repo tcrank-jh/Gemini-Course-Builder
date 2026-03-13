@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gemini Course Builder</title>
+
+    <!-- Theme initialization: apply saved/system preference before first paint to prevent FOUC -->
+    <script>
+      (function() {
+        var theme = localStorage.getItem('gcb_theme');
+        if (theme === 'dark' || (!theme && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+          document.documentElement.classList.add('dark');
+        }
+      })();
+    </script>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        darkMode: 'class',
+        theme: {
+          extend: {
+            fontFamily: {
+              poppins: ['Poppins', 'sans-serif'],
+              inter: ['Inter', 'sans-serif'],
+            },
+          },
+        },
+      };
+    </script>
+
+    <!-- Google Fonts: Poppins + Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Quill Rich Text Editor -->
+    <link href="https://cdn.quilljs.com/1.3.6/quill.snow.css" rel="stylesheet">
+    <script src="https://cdn.quilljs.com/1.3.6/quill.js"></script>
+
+    <!-- JSZip -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
+    <!-- FileSaver.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+
+    <!-- html2canvas -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
+    <!-- html2pdf -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+
+        h1, h2, h3, h4, h5, h6 {
+            font-family: 'Poppins', sans-serif;
+        }
+
+        /* Smooth theme transitions */
+        body, .sidebar, .main-header {
+            transition: background-color 0.2s ease, color 0.2s ease;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100 min-h-screen">
+
+    <!-- App Shell -->
+    <div class="flex min-h-screen">
+
+        <!-- Sidebar Navigation -->
+        <aside id="sidebar" class="sidebar fixed inset-y-0 left-0 z-40 w-60 bg-white dark:bg-gray-800 border-r border-gray-200 dark:border-gray-700 transform -translate-x-full md:translate-x-0 md:static md:inset-auto transition-transform duration-200 ease-in-out flex flex-col">
+            <div class="p-5 border-b border-gray-200 dark:border-gray-700">
+                <h1 class="text-lg font-bold font-poppins text-gray-800 dark:text-white">Gemini Course Builder</h1>
+            </div>
+            <nav class="flex-1 p-3 space-y-1 overflow-y-auto" role="navigation" aria-label="Main navigation">
+                <button class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-left transition-colors text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700" data-view="workflow" aria-current="page">
+                    <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                    Getting Started
+                </button>
+                <button class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-left transition-colors text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700" data-view="prompt">
+                    <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
+                    Prompt Wizard
+                </button>
+                <button class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-left transition-colors text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700" data-view="editor">
+                    <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                    HTML Editor
+                </button>
+                <button class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-left transition-colors text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700" data-view="builder">
+                    <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
+                    Course Builder
+                </button>
+                <button class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-left transition-colors text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700" data-view="scorm">
+                    <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+                    SCORM Packager
+                </button>
+                <button class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-left transition-colors text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700" data-view="reviewer">
+                    <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
+                    Course Reviewer
+                </button>
+            </nav>
+        </aside>
+
+        <!-- Sidebar overlay for mobile -->
+        <div id="sidebar-overlay" class="fixed inset-0 z-30 bg-black/50 hidden md:hidden" aria-hidden="true"></div>
+
+        <!-- Main Content Area -->
+        <div class="flex-1 flex flex-col min-h-screen">
+
+            <!-- Header -->
+            <header class="main-header sticky top-0 z-20 bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 px-4 py-3 flex items-center justify-between">
+                <!-- Mobile hamburger -->
+                <button id="hamburger-btn" class="md:hidden p-2 rounded-lg text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700" aria-label="Open navigation menu">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
+                </button>
+
+                <div id="view-title" class="text-lg font-semibold font-poppins text-gray-800 dark:text-white">Getting Started</div>
+
+                <!-- Dark mode toggle -->
+                <button id="theme-toggle" class="p-2 rounded-lg text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors" aria-label="Switch to dark mode">
+                    <!-- Sun icon (shown in dark mode) -->
+                    <svg id="icon-sun" class="w-5 h-5 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+                    <!-- Moon icon (shown in light mode) -->
+                    <svg id="icon-moon" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+                </button>
+            </header>
+
+            <!-- Notification Area -->
+            <div id="gcb-notifications" class="fixed top-16 right-4 z-50 flex flex-col gap-2 pointer-events-none" aria-live="polite"></div>
+
+            <!-- View Container -->
+            <main class="flex-1 overflow-y-auto p-4 sm:p-6">
+
+                <!-- Getting Started View -->
+                <div id="view-workflow" class="tool-view">
+                    <div class="max-w-3xl mx-auto">
+                        <h2 class="text-2xl font-bold font-poppins text-gray-800 dark:text-white mb-4">Welcome to Gemini Course Builder</h2>
+                        <p class="text-gray-600 dark:text-gray-400">Your all-in-one toolkit for designing and deploying AI-powered eLearning courses. Use the sidebar to navigate between tools.</p>
+                    </div>
+                </div>
+
+                <!-- Prompt Wizard View -->
+                <div id="view-prompt" class="tool-view hidden">
+                    <p class="text-gray-500 dark:text-gray-400">Prompt Wizard will be available here.</p>
+                </div>
+
+                <!-- HTML Editor View -->
+                <div id="view-editor" class="tool-view hidden">
+                    <p class="text-gray-500 dark:text-gray-400">HTML Editor will be available here.</p>
+                </div>
+
+                <!-- Course Builder View -->
+                <div id="view-builder" class="tool-view hidden">
+                    <p class="text-gray-500 dark:text-gray-400">Course Builder will be available here.</p>
+                </div>
+
+                <!-- SCORM Packager View -->
+                <div id="view-scorm" class="tool-view hidden">
+                    <p class="text-gray-500 dark:text-gray-400">SCORM Packager will be available here.</p>
+                </div>
+
+                <!-- Course Reviewer View -->
+                <div id="view-reviewer" class="tool-view hidden">
+                    <p class="text-gray-500 dark:text-gray-400">Course Reviewer will be available here.</p>
+                </div>
+
+            </main>
+        </div>
+    </div>
+
+    <script>
+    (function() {
+      'use strict';
+
+      // ── GCB Namespace ──
+      window.GCB = window.GCB || {};
+
+      // ── View Titles ──
+      var viewTitles = {
+        workflow: 'Getting Started',
+        prompt: 'Prompt Wizard',
+        editor: 'HTML Editor',
+        builder: 'Course Builder',
+        scorm: 'SCORM Packager',
+        reviewer: 'Course Reviewer'
+      };
+
+      // ── Navigation Controller ──
+      var navButtons = document.querySelectorAll('.nav-btn');
+      var views = document.querySelectorAll('.tool-view');
+      var viewTitle = document.getElementById('view-title');
+      var sidebar = document.getElementById('sidebar');
+      var sidebarOverlay = document.getElementById('sidebar-overlay');
+      var hamburgerBtn = document.getElementById('hamburger-btn');
+
+      function switchView(viewName) {
+        views.forEach(function(v) { v.classList.add('hidden'); });
+        var target = document.getElementById('view-' + viewName);
+        if (target) target.classList.remove('hidden');
+
+        navButtons.forEach(function(btn) {
+          var isActive = btn.getAttribute('data-view') === viewName;
+          btn.setAttribute('aria-current', isActive ? 'page' : 'false');
+          if (isActive) {
+            btn.classList.add('bg-blue-50', 'dark:bg-blue-900/30', 'text-blue-700', 'dark:text-blue-300');
+            btn.classList.remove('text-gray-700', 'dark:text-gray-300', 'hover:bg-gray-100', 'dark:hover:bg-gray-700');
+          } else {
+            btn.classList.remove('bg-blue-50', 'dark:bg-blue-900/30', 'text-blue-700', 'dark:text-blue-300');
+            btn.classList.add('text-gray-700', 'dark:text-gray-300', 'hover:bg-gray-100', 'dark:hover:bg-gray-700');
+          }
+        });
+
+        viewTitle.textContent = viewTitles[viewName] || viewName;
+        closeSidebar();
+      }
+
+      GCB.switchView = switchView;
+
+      navButtons.forEach(function(btn) {
+        btn.addEventListener('click', function() {
+          switchView(this.getAttribute('data-view'));
+        });
+        btn.addEventListener('keydown', function(e) {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            switchView(this.getAttribute('data-view'));
+          }
+        });
+      });
+
+      // ── Mobile Sidebar ──
+      function openSidebar() {
+        sidebar.classList.remove('-translate-x-full');
+        sidebarOverlay.classList.remove('hidden');
+      }
+
+      function closeSidebar() {
+        if (window.innerWidth < 768) {
+          sidebar.classList.add('-translate-x-full');
+          sidebarOverlay.classList.add('hidden');
+        }
+      }
+
+      hamburgerBtn.addEventListener('click', openSidebar);
+      sidebarOverlay.addEventListener('click', closeSidebar);
+
+      // ── Dark Mode Toggle ──
+      var themeToggle = document.getElementById('theme-toggle');
+      var iconSun = document.getElementById('icon-sun');
+      var iconMoon = document.getElementById('icon-moon');
+
+      function updateThemeIcons() {
+        var isDark = document.documentElement.classList.contains('dark');
+        iconSun.classList.toggle('hidden', !isDark);
+        iconMoon.classList.toggle('hidden', isDark);
+        themeToggle.setAttribute('aria-label', isDark ? 'Switch to light mode' : 'Switch to dark mode');
+      }
+
+      themeToggle.addEventListener('click', function() {
+        document.documentElement.classList.toggle('dark');
+        var isDark = document.documentElement.classList.contains('dark');
+        localStorage.setItem('gcb_theme', isDark ? 'dark' : 'light');
+        updateThemeIcons();
+      });
+
+      updateThemeIcons();
+
+      // ── Initialize default view ──
+      switchView('workflow');
+
+      // ── CDN Availability Checks ──
+      var cdnStatus = {};
+      function checkLib(name, globalRef) {
+        cdnStatus[name] = typeof window[globalRef] !== 'undefined';
+        if (!cdnStatus[name]) {
+          console.warn('[GCB] CDN library not loaded: ' + name + '. Features depending on it will be unavailable.');
+        }
+      }
+      checkLib('Tailwind', 'tailwind');
+      checkLib('Quill', 'Quill');
+      checkLib('JSZip', 'JSZip');
+      checkLib('FileSaver', 'saveAs');
+      checkLib('html2canvas', 'html2canvas');
+      checkLib('html2pdf', 'html2pdf');
+
+      GCB.cdnStatus = cdnStatus;
+
+    })();
+    </script>
+</body>
+</html>
